@@ -7,7 +7,10 @@ CFC.HUD = {}
 local HUDModule = CFC.HUD
 
 local hudFrame = nil
-local FPH_WARMUP_SECONDS = 300  -- show Fish/Hour as "--" for the first 5 minutes
+-- Fish/Hour shows "--" until the session has this many fish or this much time,
+-- whichever comes first. The rate's accuracy depends on how many fish it's based on.
+local FPH_WARMUP_FISH = 5
+local FPH_WARMUP_SECONDS = 600
 
 -- Lure bonus mapping (constant table to avoid recreation every update)
 local lureBonus = {
@@ -535,10 +538,11 @@ function HUDModule:Update()
     hudFrame.totalText:SetText("Total: |cff00ff00" .. totalCatches .. "|r fish")
 
     -- Fish per hour
-    -- A rate from the first few minutes is mostly noise (1 fish in 20s reads as 180/hr),
-    -- so hold it back until the session has run FPH_WARMUP_SECONDS
+    -- A rate from a fish or two is mostly noise (1 fish in 20s reads as 180/hr), so hold
+    -- it back until there are FPH_WARMUP_FISH fish or FPH_WARMUP_SECONDS have passed
     local sessionStart = CFC.db.profile.statistics.sessionStartTime or time()
-    if time() - sessionStart < FPH_WARMUP_SECONDS then
+    local sessionFish = CFC.db.profile.statistics.sessionCatches or 0
+    if sessionFish < FPH_WARMUP_FISH and time() - sessionStart < FPH_WARMUP_SECONDS then
         hudFrame.fphText:SetText("Fish/Hour: |cffaaaaaa--|r")
     else
         local fph = CFC:GetFishPerHour()

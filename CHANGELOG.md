@@ -2,6 +2,25 @@
 
 All notable changes to Classic Fishing Companion will be documented in this file.
 
+## [1.2.15] - 2026-12-01
+
+### Added
+- **Forever: Camper's Lure (+60), "Secret" Bait (+25) and the Wide-Brimmed Fishing Hat (+25)** on the Lure tab, the HUD's Apply Lure button and Easy Cast. Camper's Lure puts enchant 8773 on the pole, which CFC didn't know, so the HUD showed `Lure: None` and no skill badge while it was on. IDs come from Forever's game data (build 1.60.1.71139)
+- **Forever:** the hat is used from your head slot, so it has to be worn. Easy Cast skips it while its 10 minute cooldown is running instead of trying to put it on every cast
+
+### Changed
+- **Forever:** lures that share an enchant (263: Shiny Bauble, "Secret" Bait, the hat; 264: Nightcrawlers, Fish Lens; 265: Bright Baubles, Flesh Eating Worm) are named after your selected lure, the same way TBC already told the Sharpened Fish Hook from the Fish Attractor. Before, the Fish Lens always counted as Nightcrawlers and the Flesh Eating Worm as Bright Baubles in Lures Used
+- **Forever:** lure macros use `/use item:<id>` instead of the item name, so `"Secret" Bait`'s quotes don't break the macro
+- **Forever:** a lure put back on with 250+ seconds more time counts as a new use (was 500, which missed every Camper's Lure reapply since it only lasts 5 minutes)
+- **Forever:** one lure list (`CFC.LURES` in `Forever/Core.lua`) feeds the Lure tab, HUD and Easy Cast, replacing six copies
+- **Fish/Hour warm-up:** the HUD shows the rate once the session has 5 fish or 10 minutes, whichever comes first (was a flat 5 minutes). On a fast pool the number shows up sooner, and at a slow 30/hour pace it waits for more than 2 or 3 fish. Classic, TBC and Forever
+
+### Fixed
+- **Fish/Hour after a loading screen:** every loading screen (dungeon, boat, zeppelin, tram) reset the session start time but kept the session's catches, so Fish/Hour jumped way up and its `--` warm-up started over. The session now only starts at login and `/reload`. This also stops loading screens from cutting time out of Total Fishing Time. Classic, TBC and Forever
+
+### Removed
+- **Forever: Time Left bar** under the Lure line. The time is now on the Lure line itself (`Lure: Camper's Lure  4:32`), the same way the Food line shows it: green, yellow under 2 minutes, red in the last minute. The HUD is one line shorter with a lure on. `Textures/roundbar.tga` was only used by the bar and is gone too
+
 ## [1.2.14] - 2026-11-25
 
 ### Fixed

@@ -6,6 +6,11 @@ For the full detailed changelog, see [CHANGELOG.md](https://github.com/DigitalPe
 
 ## Recent Versions
 
+### v1.2.15
+- **Forever: new lures** - Camper's Lure (+60), "Secret" Bait (+25) and the Wide-Brimmed Fishing Hat (+25) are on the Lure tab and work with Apply Lure and Easy Cast. Camper's Lure now shows on the HUD instead of Lure: None
+- **Forever:** the lure's time left is on the Lure line, like the Food line. The Time Left bar is gone
+- **Fish/Hour** shows once you have 5 fish or 10 minutes, whichever comes first, and no longer jumps after a loading screen
+
 ### v1.2.14
 - **HUD fixes** - The HUD sizes itself to fit what's on it, with less empty space on the right, at the bottom and above the buttons. The Swap button no longer hangs off the side when it's the only button. Fish/Hour shows -- for the first 5 minutes of a session
 - **Forever:** the Time Left bar lines up with the Lure line and has rounded corners

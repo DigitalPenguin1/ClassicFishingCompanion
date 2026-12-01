@@ -23,7 +23,7 @@ local UnitBuff = CFCCompat.UnitBuff
 local GetItemInfoInstant = CFCCompat.GetItemInfoInstant
 
 -- Version constant (single source of truth)
-CFC.VERSION = "1.2.14"
+CFC.VERSION = "1.2.15"
 CFC.COMMUNITY_TICKET_ID = "zejV2yLfvvG"  -- in-game CFC Community invite (clubTicket link)
 
 -- Centralized color codes for consistent styling
@@ -84,7 +84,7 @@ CFC.CONSTANTS = {
         [263] = "Shiny Bauble",            -- +25 fishing (TBC)
         [264] = "Nightcrawlers",           -- +50 fishing (TBC)
         [265] = "Bright Baubles",          -- +75 fishing (TBC)
-        [266] = "Aquadynamic Fish Attractor", -- +100 fishing (TBC) -- shared with Sharpened Fish Hook (see SHARED_PLUS100_ENCHANT_ID)
+        [266] = "Aquadynamic Fish Attractor", -- +100 fishing (TBC) -- shared with Sharpened Fish Hook in TBC
         [267] = "Flesh Eating Worm",       -- +75 fishing (TBC)
         [268] = "Aquadynamic Fish Lens",   -- +50 fishing (TBC)
         -- NOTE: The Sharpened Fish Hook (item 34861) has NO enchant ID of its own.
@@ -92,11 +92,11 @@ CFC.CONSTANTS = {
         -- SAME temporary weapon enchant as the Aquadynamic Fish Attractor (both +100) --
         -- and both show an identical "Fishing Lure +100" line on the pole tooltip. They
         -- can't be told apart from the pole at all, so there is no [34861] entry here;
-        -- CFC:ResolveSharedPlus100Lure() names the active one from the selected lure.
+        -- CFC:ResolveLureName() names the active one from the selected lure.
+        -- Forever enchant IDs (game data, build 1.60.1.71139). Forever reuses 263-266
+        -- for the Classic lures; see CFC.LURES for which lures share an ID.
+        [8773] = "Camper's Lure",          -- +60 fishing (Forever)
     },
-    -- The Aquadynamic Fish Attractor and Sharpened Fish Hook both apply this +100 TBC
-    -- enchant ID, so seeing it requires a tooltip scan to know which lure is on the pole.
-    SHARED_PLUS100_ENCHANT_ID = 266,
     -- Catch milestones for notifications
     MILESTONES = {
         100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000
@@ -114,6 +114,83 @@ CFC.CONSTANTS = {
     -- Sound ID for rare fish catch (Classic-compatible)
     RARE_FISH_SOUND = 2689,
 }
+
+-- Every lure Forever has, in Lure tab order. The Lure tab, HUD and Easy Cast all
+-- read this list. IDs come from Forever's game data (build 1.60.1.71139: ItemEffect,
+-- SpellEffect, SpellItemEnchantment). `enchant` is the temporary pole enchant the
+-- lure applies; several lures share one (see CFC:ResolveLureName). `icon` is left out
+-- for Forever-only items and read from the game with GetItemIcon instead.
+-- `wornSlot` marks a lure you wear (the hat): it's used from that slot, not your bags.
+CFC.LURES = {
+    { id = 6529,   name = "Shiny Bauble",               bonus = 25,  enchant = 263,  icon = "INV_Misc_Orb_03" },
+    { id = 268880, name = "\"Secret\" Bait",            bonus = 25,  enchant = 263 },
+    { id = 259846, name = "Wide-Brimmed Fishing Hat",   bonus = 25,  enchant = 263,  wornSlot = 1 },
+    { id = 6530,   name = "Nightcrawlers",              bonus = 50,  enchant = 264,  icon = "INV_Misc_MonsterTail_03" },
+    { id = 6811,   name = "Aquadynamic Fish Lens",      bonus = 50,  enchant = 264,  icon = "INV_Misc_Spyglass_01", faction = "Alliance" },
+    { id = 291005, name = "Camper's Lure",              bonus = 60,  enchant = 8773 },
+    { id = 6532,   name = "Bright Baubles",             bonus = 75,  enchant = 265,  icon = "INV_Misc_Gem_Variety_02" },
+    { id = 7307,   name = "Flesh Eating Worm",          bonus = 75,  enchant = 265,  icon = "INV_Misc_MonsterTail_03" },
+    { id = 6533,   name = "Aquadynamic Fish Attractor", bonus = 100, enchant = 266,  icon = "INV_Misc_Food_26" },
+}
+CFC.LURES_BY_ID = {}
+CFC.LURES_BY_NAME = {}
+for _, lure in ipairs(CFC.LURES) do
+    CFC.LURES_BY_ID[lure.id] = lure
+    CFC.LURES_BY_NAME[lure.name] = lure
+end
+
+-- Icon texture for a lure: its fixed icon path, or the game's icon for the item
+function CFC:GetLureIcon(lure)
+    if lure.icon then
+        return "Interface\\Icons\\" .. lure.icon
+    end
+    return CFCCompat.GetItemIcon(lure.id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+-- "|T...|t Name (+bonus)" with the Alliance badge where it applies
+function CFC:GetLureLabel(lure, iconSize)
+    local text = "|T" .. self:GetLureIcon(lure) .. ":" .. (iconSize or 20) .. "|t " .. lure.name .. " (+" .. lure.bonus .. ")"
+    if lure.faction == "Alliance" then
+        text = text .. " |TInterface\\PVPFrame\\PVP-Currency-Alliance:16|t"
+    end
+    return text
+end
+
+-- Macro lines that put the lure on the pole. By item ID so names with quotes
+-- ("Secret" Bait) and other locales work; the hat is used from its slot.
+function CFC:GetLureUseMacro(lure, conditional)
+    local prefix = "/use " .. (conditional and (conditional .. " ") or "")
+    local target = lure.wornSlot and tostring(lure.wornSlot) or ("item:" .. lure.id)
+    return prefix .. target .. "\n" .. prefix .. "16"
+end
+
+-- Can this lure be put on right now? Returns ok, reason ("missing", "notworn", "cooldown")
+function CFC:IsLureReady(lure)
+    if lure.wornSlot then
+        if GetInventoryItemID("player", lure.wornSlot) ~= lure.id then
+            return false, "notworn"
+        end
+        local start, duration = GetInventoryItemCooldown("player", lure.wornSlot)
+        if start and start > 0 and duration and duration > 1.5 then
+            return false, "cooldown"
+        end
+        return true
+    end
+    if GetItemCount(lure.id) == 0 then
+        return false, "missing"
+    end
+    return true
+end
+
+-- Chat text for a lure that isn't ready
+function CFC:GetLureNotReadyText(lure, reason)
+    if reason == "notworn" then
+        return "Put on your " .. lure.name .. " to use its lure!"
+    elseif reason == "cooldown" then
+        return lure.name .. " is on cooldown."
+    end
+    return "You don't have any " .. lure.name .. " in your bags!"
+end
 
 -- Default database structure
 local defaults = {
@@ -453,8 +530,10 @@ end
 
 -- Handle player entering world
 function CFC:OnPlayerEntering()
-    -- Update session start time
-    self.db.profile.statistics.sessionStartTime = time()
+    -- Don't touch the session start here. This fires on every loading screen
+    -- (dungeons, boats, the tram), not just login, and resetting the time while
+    -- keeping the catch count sent Fish/Hour sky high and restarted its 5 minute
+    -- warm-up. The session starts when the addon loads (login and /reload).
 
     -- Update fishing skill
     self:UpdateFishingSkill()
@@ -609,16 +688,23 @@ function CFC:CheckFishingFood()
     end
 end
 
--- The Aquadynamic Fish Attractor and Sharpened Fish Hook both apply weapon-enchant ID 266
--- (CFC.CONSTANTS.SHARED_PLUS100_ENCHANT_ID) AND both show an identical "Fishing Lure +100
--- Fishing Skill" line on the pole tooltip, so nothing on the equipped pole can tell them
--- apart. Fall back to the player's selected lure to name the active one -- correct whenever
--- they applied the lure they had selected (the normal workflow, including Easy Cast).
-function CFC:ResolveSharedPlus100Lure()
-    if CFC.db and CFC.db.profile and CFC.db.profile.selectedLure == 34861 then
-        return "Sharpened Fish Hook"
+-- Name the lure on the pole from its enchant ID. Forever gives several lures the
+-- same enchant (263: Shiny Bauble, "Secret" Bait and the Wide-Brimmed Fishing Hat;
+-- 264: Nightcrawlers and the Fish Lens; 265: Bright Baubles and the Flesh Eating Worm)
+-- and the pole tooltip can't tell them apart either. When the selected lure uses this
+-- enchant, name it, since that's the one the player normally puts on (Easy Cast and
+-- the Apply Lure button both use it). Otherwise fall back to the table name.
+function CFC:ResolveLureName(enchantID)
+    local name = enchantID and CFC.CONSTANTS.LURE_ENCHANT_IDS[enchantID]
+    if not name then
+        return nil
     end
-    return "Aquadynamic Fish Attractor"
+    local selectedID = CFC.db and CFC.db.profile and CFC.db.profile.selectedLure
+    local selected = selectedID and CFC.LURES_BY_ID[selectedID]
+    if selected and selected.enchant == enchantID then
+        return selected.name
+    end
+    return name
 end
 
 -- Check for lure changes (called every 2 seconds)
@@ -639,13 +725,8 @@ function CFC:CheckLureChanges()
         local expirationSeconds = math.floor(mainHandExpiration / 1000)
 
         -- Detect lure by enchant ID (locale-independent, no tooltip scan needed)
-        local lureName = CFC.CONSTANTS.LURE_ENCHANT_IDS[mainHandEnchantID]
-
-        -- The +100 lures Aquadynamic Fish Attractor and Sharpened Fish Hook share enchant
-        -- ID 266 and an identical tooltip, so resolve which one via the selected lure.
-        if lureName and mainHandEnchantID == CFC.CONSTANTS.SHARED_PLUS100_ENCHANT_ID then
-            lureName = CFC:ResolveSharedPlus100Lure()
-        end
+        -- (several lures share an enchant ID; the selected lure decides which one it is)
+        local lureName = CFC:ResolveLureName(mainHandEnchantID)
 
         -- Check session cache for previously scanned unknown enchant IDs
         if not lureName and mainHandEnchantID then
@@ -690,7 +771,7 @@ function CFC:CheckLureChanges()
             -- Detect lure application by checking:
             -- 1. Different lure than currently tracked, OR
             -- 2. Expiration time increased significantly (fresh lure application)
-            --    Most lures last 10 minutes (600s), so require jump of at least 500s
+            --    Most lures last 10 minutes, Camper's Lure only 5 (300s), so require a jump of at least 250s
             local isNewApplication = false
 
             if self.currentTrackedBuff ~= lureName then
@@ -699,9 +780,9 @@ function CFC:CheckLureChanges()
                 if self.debug then
                     print("|cffff8800[CFC Debug]|r Different lure: " .. tostring(self.currentTrackedBuff) .. " -> " .. lureName)
                 end
-            elseif expirationSeconds > self.currentBuffExpiration + 500 then
+            elseif expirationSeconds > self.currentBuffExpiration + 250 then
                 -- Same lure but expiration time jumped significantly (fresh application)
-                -- 500+ second increase indicates a new lure was applied
+                -- 250+ second increase indicates a new lure was applied
                 isNewApplication = true
                 if self.debug then
                     print("|cffff8800[CFC Debug]|r Same lure reapplied: " .. lureName .. " (" .. self.currentBuffExpiration .. "s -> " .. expirationSeconds .. "s)")
@@ -1496,6 +1577,9 @@ function CFC:IsFishingLure(itemName)
         "nightcrawlers",
         "shiny bauble",
         "flesh eating worm",
+        "aquadynamic fish lens",
+        "camper's lure",
+        "\"secret\" bait",
     }
 
     -- Check for exact matches
@@ -2445,27 +2529,17 @@ function CFC:UpdateLureMacro()
         return false
     end
 
-    -- Get lure name and icon
-    local lureData = {
-        [6529] = { name = "Shiny Bauble", icon = "INV_Misc_Orb_03" },
-        [6530] = { name = "Nightcrawlers", icon = "INV_Misc_MonsterTail_03" },
-        [6532] = { name = "Bright Baubles", icon = "INV_Misc_Gem_Variety_02" },
-        [7307] = { name = "Flesh Eating Worm", icon = "INV_Misc_MonsterTail_03" },
-        [6533] = { name = "Aquadynamic Fish Attractor", icon = "INV_Misc_Food_26" },
-        [6811] = { name = "Aquadynamic Fish Lens", icon = "INV_Misc_Spyglass_01" },
-        [34861] = { name = "Sharpened Fish Hook", icon = "INV_Misc_Hook_01" },
-    }
-    local lure = lureData[selectedLureID]
+    local lure = CFC.LURES_BY_ID[selectedLureID]
     if not lure then
         print("|cffff0000Classic Fishing Companion:|r Unknown lure selected!")
         return false
     end
 
-    local lureName = lure.name
-    local lureIcon = lure.icon
+    -- CreateMacro takes an icon name or file ID, not a full path
+    local lureIcon = lure.icon or CFCCompat.GetItemIcon(lure.id) or "INV_Misc_QuestionMark"
 
     -- Build macro text
-    local macroText = "#showtooltip\n/use " .. lureName .. "\n/use 16"
+    local macroText = "#showtooltip\n" .. CFC:GetLureUseMacro(lure)
     local macroName = "CFC_ApplyLure"
 
     -- Check if macro exists
@@ -2478,7 +2552,7 @@ function CFC:UpdateLureMacro()
         end)
 
         if success then
-            CFC:Print("|cff00ff00Classic Fishing Companion:|r Macro updated with " .. lureName .. "!")
+            CFC:Print("|cff00ff00Classic Fishing Companion:|r Macro updated with " .. lure.name .. "!")
             return true
         else
             print("|cffff0000Classic Fishing Companion:|r Failed to update macro (protected by Blizzard)")
@@ -2492,7 +2566,7 @@ function CFC:UpdateLureMacro()
         end)
 
         if success then
-            CFC:Print("|cff00ff00Classic Fishing Companion:|r Macro created with " .. lureName .. "!")
+            CFC:Print("|cff00ff00Classic Fishing Companion:|r Macro created with " .. lure.name .. "!")
             return true
         else
             print("|cffff0000Classic Fishing Companion:|r Failed to create macro (protected by Blizzard)")
@@ -3255,17 +3329,6 @@ local EASYCAST_MAX_TAP_DURATION = 0.2     -- Max hold time to count as a "tap" (
 local EASYCAST_KEY_BUTTON_NAME = "CFCEasyCastKeyButton"
 local EASYCAST_KEY_REFRESH = 0.2          -- Seconds between Easy Cast key state checks
 
--- Lure ID to name mapping (for Easy Cast lure application)
-local EASYCAST_LURE_NAMES = {
-    [6529] = "Shiny Bauble",
-    [6530] = "Nightcrawlers",
-    [6532] = "Bright Baubles",
-    [7307] = "Flesh Eating Worm",
-    [6533] = "Aquadynamic Fish Attractor",
-    [6811] = "Aquadynamic Fish Lens",
-    [34861] = "Sharpened Fish Hook",
-}
-
 -- Track state
 CFC.easyCastBindingActive = false
 CFC.easyCastBindingSetTime = 0
@@ -3430,29 +3493,34 @@ function CFC:ShouldApplyLure()
         return false  -- No lure selected, just cast fishing
     end
 
-    -- Check if player has the selected lure in bags
-    local lureCount = GetItemCount(selectedLureID)
-    if lureCount == 0 then
-        local now = GetTime()
-        if now - (self.lastNoLureWarningTime or 0) >= 600 then
-            local lureName = EASYCAST_LURE_NAMES[selectedLureID] or "selected lure"
-            print("|cffff0000Classic Fishing Companion:|r Out of " .. lureName .. "! Casting without a lure.")
-            self.lastNoLureWarningTime = now
+    local lure = CFC.LURES_BY_ID[selectedLureID]
+    if not lure then
+        return false
+    end
+
+    -- Check the lure can go on (in bags, or the hat worn and off cooldown)
+    local ready, reason = self:IsLureReady(lure)
+    if not ready then
+        -- The hat's cooldown matches its lure, so it's ready again soon: stay quiet
+        if reason ~= "cooldown" then
+            local now = GetTime()
+            if now - (self.lastNoLureWarningTime or 0) >= 600 then
+                local why = reason == "notworn" and ("You're not wearing your " .. lure.name) or ("Out of " .. lure.name)
+                print("|cffff0000Classic Fishing Companion:|r " .. why .. "! Casting without a lure.")
+                self.lastNoLureWarningTime = now
+            end
         end
-        return false  -- No lures in bags, just cast fishing
+        return false  -- Just cast fishing
     end
 
     -- All conditions met - should apply lure
     return true
 end
 
--- Get the selected lure name
-function CFC:GetSelectedLureName()
+-- Get the selected lure (an entry of CFC.LURES)
+function CFC:GetSelectedLure()
     local selectedLureID = self.db and self.db.profile and self.db.profile.selectedLure
-    if selectedLureID then
-        return EASYCAST_LURE_NAMES[selectedLureID]
-    end
-    return nil
+    return selectedLureID and CFC.LURES_BY_ID[selectedLureID] or nil
 end
 
 -- Clear the Easy Cast binding (both fishing and lure buttons)
@@ -3514,8 +3582,8 @@ function CFC:SetupEasyCastLureBinding()
         btn = self:CreateEasyCastLureButton()
     end
 
-    local lureName = self:GetSelectedLureName()
-    if not lureName then
+    local lure = self:GetSelectedLure()
+    if not lure then
         if self.debug then
             print("|cff00ff00[CFC Debug]|r Easy Cast: No lure selected, falling back to fishing")
         end
@@ -3523,9 +3591,8 @@ function CFC:SetupEasyCastLureBinding()
     end
 
     if btn then
-        -- Set up macro to apply lure: /use [lure name] then /use 16 (mainhand slot)
-        local macroText = "/use " .. lureName .. "\n/use 16"
-        btn:SetAttribute("macrotext", macroText)
+        -- Set up macro to apply lure: /use the lure, then /use 16 (mainhand slot)
+        btn:SetAttribute("macrotext", self:GetLureUseMacro(lure))
 
         -- Set override binding
         SetOverrideBindingClick(btn, true, "BUTTON2", EASYCAST_LURE_BUTTON_NAME)
@@ -3534,7 +3601,7 @@ function CFC:SetupEasyCastLureBinding()
         self.easyCastLastAction = "lure"
 
         if self.debug then
-            print("|cff00ff00[CFC Debug]|r Easy Cast: Binding SET - next right-click will APPLY " .. lureName)
+            print("|cff00ff00[CFC Debug]|r Easy Cast: Binding SET - next right-click will APPLY " .. lure.name)
         end
         return true
     end
@@ -3747,9 +3814,9 @@ end
 -- [nocombat] is a backstop: the override is normally gone before combat starts.
 function CFC:GetEasyCastKeyMacro()
     if self:ShouldApplyLure() then
-        local lureName = self:GetSelectedLureName()
-        if lureName then
-            return "/use [nocombat] " .. lureName .. "\n/use [nocombat] 16"
+        local lure = self:GetSelectedLure()
+        if lure then
+            return self:GetLureUseMacro(lure, "[nocombat]")
         end
     end
     if not self.easyCastFishingSpell then

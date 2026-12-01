@@ -3882,6 +3882,16 @@ StaticPopupDialogs["CFC_ABOUT_DIALOG"] = {
 
 -- Version-specific What's New content
 local whatsNewContent = {
+    ["1.2.15"] = {
+        fixes = {
+            "Fish/Hour no longer jumps way up after a loading screen (dungeons, boats, zeppelins, the tram). Loading screens used to restart the session clock but keep your catches",
+            "Loading screens no longer cut time out of your Total Fishing Time",
+        },
+        changes = {
+            "Fish/Hour shows its number once you've caught 5 fish or fished for 10 minutes, whichever comes first. On a good pool you see it sooner",
+        },
+        tip = "Your session still starts over at login and /reload, which is what resets Session to 0.\n\nTIP: Tight lines and happy fishing!\n- Relyk"
+    },
     ["1.2.14"] = {
         fixes = {
             "The HUD now sizes itself to fit what's on it, so there's no empty space on the right",

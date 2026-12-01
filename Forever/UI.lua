@@ -2544,15 +2544,8 @@ function UI:CreateLuresTab()
         end
     end)
 
-    -- Lure selection buttons
-    local lureData = {
-        { name = "Shiny Bauble", id = 6529, bonus = 25, icon = "INV_Misc_Orb_03" },
-        { name = "Nightcrawlers", id = 6530, bonus = 50, icon = "INV_Misc_MonsterTail_03" },
-        { name = "Aquadynamic Fish Lens", id = 6811, bonus = 50, icon = "INV_Misc_Spyglass_01", faction = "Alliance" },
-        { name = "Bright Baubles", id = 6532, bonus = 75, icon = "INV_Misc_Gem_Variety_02" },
-        { name = "Flesh Eating Worm", id = 7307, bonus = 75, icon = "INV_Misc_MonsterTail_03" },
-        { name = "Aquadynamic Fish Attractor", id = 6533, bonus = 100, icon = "INV_Misc_Food_26" },
-    }
+    -- Lure selection buttons (every Forever lure, see CFC.LURES)
+    local lureData = CFC.LURES
 
     -- Scroll frame for lure buttons
     frame.scrollFrame = Theme.CreateScrollFrame(frame)
@@ -2570,12 +2563,7 @@ function UI:CreateLuresTab()
         btn:SetSize(250, 30)
         btn:SetPoint("TOPLEFT", frame.scrollChild, "TOPLEFT", 20, yOffset)
 
-        -- Add faction icon if specified
-        local buttonText = "|TInterface\\Icons\\" .. lure.icon .. ":20|t " .. lure.name .. " (+" .. lure.bonus .. ")"
-        if lure.faction == "Alliance" then
-            buttonText = buttonText .. " |TInterface\\PVPFrame\\PVP-Currency-Alliance:16|t"
-        end
-        btn:SetText(buttonText)
+        btn:SetText(CFC:GetLureLabel(lure))
 
         btn:SetScript("OnClick", function()
             CFC.db.profile.selectedLure = lure.id
@@ -2617,15 +2605,8 @@ function UI:UpdateLuresTab()
 
     local selectedLureID = CFC.db.profile.selectedLure
     if selectedLureID then
-        local lureNames = {
-            [6529] = "|TInterface\\Icons\\INV_Misc_Orb_03:20|t Shiny Bauble (+25)",
-            [6530] = "|TInterface\\Icons\\INV_Misc_MonsterTail_03:20|t Nightcrawlers (+50)",
-            [6532] = "|TInterface\\Icons\\INV_Misc_Gem_Variety_02:20|t Bright Baubles (+75)",
-            [7307] = "|TInterface\\Icons\\INV_Misc_MonsterTail_03:20|t Flesh Eating Worm (+75)",
-            [6533] = "|TInterface\\Icons\\INV_Misc_Food_26:20|t Aquadynamic Fish Attractor (+100)",
-            [6811] = "|TInterface\\Icons\\INV_Misc_Spyglass_01:20|t Aquadynamic Fish Lens (+50) |TInterface\\PVPFrame\\PVP-Currency-Alliance:16|t",
-        }
-        frame.selectedLure:SetText(lureNames[selectedLureID] or "|cffaaaaaa(Unknown)|r")
+        local lure = CFC.LURES_BY_ID[selectedLureID]
+        frame.selectedLure:SetText(lure and CFC:GetLureLabel(lure) or "|cffaaaaaa(Unknown)|r")
     else
         frame.selectedLure:SetText("|cffaaaaaa(None selected)|r")
     end
@@ -4575,6 +4556,23 @@ StaticPopupDialogs["CFC_ABOUT_DIALOG"] = {
 
 -- Version-specific What's New content
 local whatsNewContent = {
+    ["1.2.15"] = {
+        features = {
+            "New lures: Camper's Lure (+60), \"Secret\" Bait (+25) and the Wide-Brimmed Fishing Hat (+25) are on the Lure tab and work with Apply Lure and Easy Cast",
+            "Camper's Lure now shows on the HUD with its +60 badge. Before, the HUD said Lure: None while it was on",
+            "The Wide-Brimmed Fishing Hat works while you're wearing it. Easy Cast waits out its 10 minute cooldown instead of trying it every cast",
+        },
+        changes = {
+            "The lure's time left is on the Lure line now, like the Food line: green, yellow under 2 minutes, red in the last minute. The Time Left bar is gone and the HUD is a line shorter",
+            "Fish/Hour shows its number once you've caught 5 fish or fished for 10 minutes, whichever comes first. On a good pool you see it sooner",
+            "Lures that put the same enchant on your pole (Shiny Bauble, \"Secret\" Bait and the hat; Nightcrawlers and the Fish Lens; Bright Baubles and the Flesh Eating Worm) are named after the lure you picked on the Lure tab",
+        },
+        fixes = {
+            "Fish/Hour no longer jumps way up after a loading screen (dungeons, boats, zeppelins, the tram). Loading screens used to restart the session clock but keep your catches",
+            "Loading screens no longer cut time out of your Total Fishing Time",
+        },
+        tip = "Pick your lure on the Lure tab so the HUD and Easy Cast know which one you're using.\n\nTIP: Tight lines and happy fishing!\n- Relyk"
+    },
     ["1.2.14"] = {
         features = {
             "Fishing Guide: open the Zones tab and click Fishing Guide to see where every fish is caught. It lists each zone's fish, pools and special catches, and the skill you need to fish there",

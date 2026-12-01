@@ -16,7 +16,7 @@ end
 local CFC = CFC
 
 -- Version constant (single source of truth)
-CFC.VERSION = "1.2.14"
+CFC.VERSION = "1.2.15"
 
 -- Centralized color codes for consistent styling
 CFC.COLORS = {
@@ -425,8 +425,10 @@ end
 
 -- Handle player entering world
 function CFC:OnPlayerEntering()
-    -- Update session start time
-    self.db.profile.statistics.sessionStartTime = time()
+    -- Don't touch the session start here. This fires on every loading screen
+    -- (dungeons, boats, the tram), not just login, and resetting the time while
+    -- keeping the catch count sent Fish/Hour sky high and restarted its 5 minute
+    -- warm-up. The session starts when the addon loads (login and /reload).
 
     -- Update fishing skill
     self:UpdateFishingSkill()

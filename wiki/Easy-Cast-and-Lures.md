@@ -49,7 +49,7 @@ Plain right-click and plain left-click can't be used. Every right-click would ca
 2. Use the **Lure dropdown** to select the lure you want to use
 3. CFC will apply that lure automatically whenever it expires
 
-> **Note:** The lure must be in your bags. If you run out, a message will appear in chat (shown at most once every 10 minutes).
+> **Note:** The lure must be in your bags. If you run out, a message will appear in chat (shown at most once every 10 minutes). The Wide-Brimmed Fishing Hat (Forever) is the exception: you have to be wearing it, and CFC waits for its 10 minute cooldown before using it again.
 
 ---
 
@@ -78,11 +78,32 @@ Plain right-click and plain left-click can't be used. Every right-click would ca
 | Aquadynamic Fish Lens | +50 |
 | Shiny Bauble | +25 |
 
+### WoW: Forever
+
+Forever has all six Classic lures plus three of its own.
+
+| Lure | Fishing Bonus | Notes |
+|---|---|---|
+| Aquadynamic Fish Attractor | +100 | |
+| Bright Baubles | +75 | |
+| Flesh Eating Worm | +75 | |
+| Camper's Lure | +60 | New in Forever. Needs 50 Fishing. Lasts 5 minutes. From the Fishing Rack and Fishing Hut at a fishing camp |
+| Nightcrawlers | +50 | |
+| Aquadynamic Fish Lens | +50 | |
+| Shiny Bauble | +25 | |
+| "Secret" Bait | +25 | New in Forever |
+| Wide-Brimmed Fishing Hat | +25 | New in Forever. A hat you wear; using it puts a +25 lure on your pole (10 minute cooldown) |
+
 ---
 
 ## Lure Detection
 
 CFC detects the active lure on your fishing pole using the enchant ID — no tooltip scanning needed. This was improved in v1.1.2 to eliminate tooltip flickering that some users experienced when swapping to their fishing gear set.
+
+Some lures put the exact same enchant on your pole, so the pole alone can't tell them apart. When that happens CFC shows the lure you have selected on the Lure tab:
+
+- TBC: Sharpened Fish Hook and Aquadynamic Fish Attractor (+100)
+- Forever: Shiny Bauble, "Secret" Bait and the Wide-Brimmed Fishing Hat (+25); Nightcrawlers and Aquadynamic Fish Lens (+50); Bright Baubles and Flesh Eating Worm (+75)
 
 ---
 

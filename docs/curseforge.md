@@ -8,7 +8,7 @@ Images point at raw GitHub URLs in docs/images/, so they only load once
 they're committed and pushed. forever-vs-classic.png is the Overview tab
 on both builds side by side (forever-overview.png is the Forever half on
 its own, for the gallery). More Forever shots that would fit under their sections:
-  hud.png               Stats HUD with a lure on (cast bar timer) -> Stats HUD
+  hud.png               Stats HUD with a lure on              -> Stats HUD
   gear-sets.png         Gear Sets tab with a Fishing set saved   -> Gear sets
   settings-audio.png    Settings tab at Audio                    -> Alerts and sound
 -->
@@ -27,7 +27,7 @@ Fishing addon for WoW Classic Era, TBC and Forever. Double right-click to cast w
 
 [Watch the overview video on YouTube](https://youtu.be/zfOO9thJwWo)
 
-> **One download, three games.** The same zip runs on Classic Era, TBC Anniversary and WoW: Forever. Forever gets its own build with side tabs, cast bar timers and the game's Equipment Manager for gear sets.
+> **One download, three games.** The same zip runs on Classic Era, TBC Anniversary and WoW: Forever. Forever gets its own build with side tabs, cast bar Statistics bars and the game's Equipment Manager for gear sets.
 
 ## Casting
 
@@ -41,7 +41,7 @@ Fishing addon for WoW Classic Era, TBC and Forever. Double right-click to cast w
 
 - Session and total catches, fish per hour, and your skill with pole and lure bonuses
 - **Fishing food (Forever)**: the skill bonus from foods like Bristle Whisker Catfish gets its own badge and a Food line with time left, plus a warning when it wears off
-- **Lure timer** with time left. On Forever it's the game's cast bar, turning yellow under 2 minutes and red in the last one
+- **Lure timer** with time left, turning yellow under 2 minutes and red in the last one
 - **Apply Lure** and **Swap** buttons right on the HUD
 - Up to 3 **Goals** with progress
 - Default, Minimal or Text Only look, drag it anywhere, and scale it from 75% to 150%

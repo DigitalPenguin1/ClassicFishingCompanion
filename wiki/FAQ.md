@@ -46,7 +46,7 @@ Answers to common questions and issues.
 > CFC lets go of the key in combat, without a fishing pole equipped, while loot or a popup is open, or when Easy Cast is off. The key then does its normal job. Also check that **Cast & Loot Key** (not Double Right-Click) is picked under Settings > Easy Cast > Cast with.
 
 **Q: The HUD is showing the wrong lure name.**
-> If you use two lures with the same fishing bonus (e.g. Sharpened Fish Hook and Aquadynamic Fish Attractor both give +100), make sure the correct lure is selected in the dropdown — CFC uses your selection as the source of truth when bonuses match.
+> If you use two lures with the same fishing bonus (e.g. Sharpened Fish Hook and Aquadynamic Fish Attractor both give +100, or on Forever "Secret" Bait and Shiny Bauble both give +25), make sure the correct lure is selected on the Lure tab — CFC uses your selection as the source of truth when bonuses match.
 
 **Q: I get an "Out of lure" message every cast.**
 > The message is throttled to once per 10 minutes. If it's appearing more often, check your bags — you may genuinely be out of stock.

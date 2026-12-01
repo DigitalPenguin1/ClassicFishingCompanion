@@ -4,8 +4,6 @@
 local addonName, addon = ...
 
 -- Classic API names mapped to modern equivalents on Forever (see Compat.lua)
-local GetItemCount = CFCCompat.GetItemCount
-local GetItemIcon = CFCCompat.GetItemIcon
 local UnitBuff = CFCCompat.UnitBuff
 
 -- Gold/bronze styling for Forever (see Theme.lua)
@@ -15,52 +13,11 @@ CFC.HUD = {}
 local HUDModule = CFC.HUD
 
 local hudFrame = nil
-local FPH_WARMUP_SECONDS = 300  -- show Fish/Hour as "--" for the first 5 minutes
-local LURE_BAR_WIDTH = 130
-local LURE_BAR_GAP = 2  -- extra space above the Time Left bar so it clears the Lure line
-local ROUND_BAR_MASK = "Interface\\AddOns\\ClassicFishingCompanion\\Textures\\roundbar"
-local LURE_BAR_HEIGHT = 11
+-- Fish/Hour shows "--" until the session has this many fish or this much time,
+-- whichever comes first. The rate's accuracy depends on how many fish it's based on.
+local FPH_WARMUP_FISH = 5
+local FPH_WARMUP_SECONDS = 600
 local GEAR_BONUS_ICON = "Interface\\Icons\\INV_Helmet_31"  -- Fishing bonus from gear other than the pole
-
-local CAST_BAR = Theme.CAST_BAR
-
--- Lure bonus mapping (constant table to avoid recreation every update)
-local lureBonus = {
-    ["Aquadynamic Fish Attractor"] = 100,
-    ["Bright Baubles"] = 75,
-    ["Flesh Eating Worm"] = 75,
-    ["Nightcrawlers"] = 50,
-    ["Aquadynamic Fish Lens"] = 50,
-    ["Shiny Bauble"] = 25,
-}
-
--- Lure ID to name mapping (constant table)
-local lureNames = {
-    [6529] = "Shiny Bauble",
-    [6530] = "Nightcrawlers",
-    [6532] = "Bright Baubles",
-    [7307] = "Flesh Eating Worm",
-    [6533] = "Aquadynamic Fish Attractor",
-    [6811] = "Aquadynamic Fish Lens",
-}
-
--- Lure ID to name with bonus (constant table)
-local lureNamesWithBonus = {
-    [6529] = "Shiny Bauble (+25)",
-    [6530] = "Nightcrawlers (+50)",
-    [6532] = "Bright Baubles (+75)",
-    [7307] = "Flesh Eating Worm (+75)",
-    [6533] = "Aquadynamic Fish Attractor (+100)",
-    [6811] = "Aquadynamic Fish Lens (+50)",
-}
-
--- Bonus amount to lure name mapping (constant table)
-local bonusToLureName = {
-    [100] = "Aquadynamic Fish Attractor",
-    [75] = "Bright Baubles",
-    [50] = "Nightcrawlers",
-    [25] = "Shiny Bauble",
-}
 
 -- Initialize HUD
 function CFC:InitializeHUD()
@@ -136,73 +93,15 @@ function CFC:InitializeHUD()
     hudFrame.buffSingleLineHeight = hudFrame.buffText:GetStringHeight()
     hudFrame.buffText:SetText("")
 
-    -- Buff timer
-    hudFrame.buffTimerText = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    -- Text sits 3px in from the bar, so the bar's left edge lines up with the Lure line
-    hudFrame.buffTimerText:SetPoint("TOPLEFT", hudFrame.buffText, "BOTTOMLEFT", 3, -3 - LURE_BAR_GAP)
-    hudFrame.buffTimerText:SetJustifyH("LEFT")
-
-    -- Lure countdown bar behind the Time Left line, drawn with the game's own
-    -- cast bar art. Textures on the HUD itself: a StatusBar child frame would
-    -- render on top of the text.
-    hudFrame.lureBarBg = hudFrame:CreateTexture(nil, "ARTWORK", nil, 0)
-    -- 1px up: the text box reserves descender room, so centering on it leaves the
-    -- letters riding high in the bar
-    hudFrame.lureBarBg:SetPoint("LEFT", hudFrame.buffTimerText, "LEFT", -3, 1)
-    hudFrame.lureBarBg:SetSize(LURE_BAR_WIDTH, LURE_BAR_HEIGHT)
-    hudFrame.lureBarFill = hudFrame:CreateTexture(nil, "ARTWORK", nil, 1)
-    hudFrame.lureBarFill:SetPoint("TOPLEFT", hudFrame.lureBarBg, "TOPLEFT")
-    hudFrame.lureBarFill:SetPoint("BOTTOMLEFT", hudFrame.lureBarBg, "BOTTOMLEFT")
-    hudFrame.lureBarSpark = hudFrame:CreateTexture(nil, "ARTWORK", nil, 2)
-    hudFrame.lureBarSpark:SetPoint("CENTER", hudFrame.lureBarFill, "RIGHT")
-    hudFrame.lureBarSpark:SetBlendMode("ADD")
-    hudFrame.useCastBarArt = Theme.HasCastBarArt()
-    if hudFrame.useCastBarArt then
-        hudFrame.lureBarBg:SetAtlas(CAST_BAR.background)
-        if Theme.HasAtlas(CAST_BAR.spark) then
-            hudFrame.lureBarSpark:SetAtlas(CAST_BAR.spark)
-            hudFrame.lureBarSpark:SetSize(3, LURE_BAR_HEIGHT + 2)
-            hudFrame.lureBarSpark:SetAlpha(0.8)
-        end
-        -- The cast bar's own frame art is drawn for a much larger bar and
-        -- looks heavy at HUD size; a thin dark edge reads closer to the game's
-        if hudFrame.CreateMaskTexture then
-            -- Rounded corners: clip the bar to a rounded mask, and draw the edge as
-            -- a dark rounded rect 1px larger behind it (a square edge would poke out)
-            local barMask = hudFrame:CreateMaskTexture()
-            barMask:SetTexture(ROUND_BAR_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            barMask:SetAllPoints(hudFrame.lureBarBg)
-            hudFrame.lureBarBg:AddMaskTexture(barMask)
-            hudFrame.lureBarFill:AddMaskTexture(barMask)
-            hudFrame.lureBarSpark:AddMaskTexture(barMask)
-
-            local edge = hudFrame:CreateTexture(nil, "ARTWORK", nil, -1)
-            edge:SetPoint("TOPLEFT", hudFrame.lureBarBg, "TOPLEFT", -1, 1)
-            edge:SetPoint("BOTTOMRIGHT", hudFrame.lureBarBg, "BOTTOMRIGHT", 1, -1)
-            edge:SetColorTexture(0, 0, 0, 0.8)
-            local edgeMask = hudFrame:CreateMaskTexture()
-            edgeMask:SetTexture(ROUND_BAR_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            edgeMask:SetAllPoints(edge)
-            edge:AddMaskTexture(edgeMask)
-            hudFrame.lureBarBorder = edge
-        else
-            hudFrame.lureBarBorder = Theme.AddBorder(hudFrame, hudFrame.lureBarBg, { 0, 0, 0 }, 0.8)
-        end
-    else
-        hudFrame.lureBarBg:SetColorTexture(Theme.Color(Theme.BRONZE_DARK, 0.6))
-        hudFrame.lureBarBorder = Theme.AddBorder(hudFrame, hudFrame.lureBarBg, Theme.GOLD, 0.5)
-    end
-    HUDModule:SetLureBar(nil)
-
     -- Fishing food line (Forever's Well Fed +Fishing buff), shown only while it's up.
-    -- Anchored in Update, under whichever lure line is showing.
+    -- Anchored under the Lure line in Update.
     hudFrame.foodText = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hudFrame.foodText:SetJustifyH("LEFT")
     hudFrame.foodText:Hide()
 
     -- Goals display (up to 3 goals on HUD)
     hudFrame.goalsTitle = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hudFrame.goalsTitle:SetPoint("TOPLEFT", hudFrame.buffTimerText, "BOTTOMLEFT", -3, -4)
+    hudFrame.goalsTitle:SetPoint("TOPLEFT", hudFrame.buffText, "BOTTOMLEFT", 0, -4)
     hudFrame.goalsTitle:SetJustifyH("LEFT")
     hudFrame.goalsTitle:SetText("|cffffd700Goals:|r")
     hudFrame.goalsTitle:Hide()
@@ -292,11 +191,9 @@ function CFC:InitializeHUD()
             return
         end
 
-        local lureName = lureNames[selectedLureID]
-        if lureName then
-            -- Create macro text that uses the lure by name
-            local macroText = "/use " .. lureName .. "\n/use 16"
-            hudFrame.applyLureButton:SetAttribute("macrotext", macroText)
+        local lure = CFC.LURES_BY_ID[selectedLureID]
+        if lure then
+            hudFrame.applyLureButton:SetAttribute("macrotext", CFC:GetLureUseMacro(lure))
         end
     end
 
@@ -319,12 +216,14 @@ function CFC:InitializeHUD()
             return
         end
 
-        -- Check if the lure is in the player's bags
-        local lureCount = GetItemCount(selectedLureID)
-        if lureCount == 0 then
-            local lureName = lureNames[selectedLureID] or "Unknown Lure"
-            print("|cffff0000Classic Fishing Companion:|r You don't have any " .. lureName .. " in your bags!")
-            return
+        -- Check the lure can go on (in bags, or the hat worn and off cooldown)
+        local lure = CFC.LURES_BY_ID[selectedLureID]
+        if lure then
+            local ready, reason = CFC:IsLureReady(lure)
+            if not ready then
+                print("|cffff0000Classic Fishing Companion:|r " .. CFC:GetLureNotReadyText(lure, reason))
+                return
+            end
         end
 
         -- Check if user has gear sets configured and is in current mode
@@ -344,7 +243,8 @@ function CFC:InitializeHUD()
 
         local selectedLureID = CFC.db.profile.selectedLure
         if selectedLureID then
-            local lureName = lureNamesWithBonus[selectedLureID] or "Unknown Lure"
+            local lure = CFC.LURES_BY_ID[selectedLureID]
+            local lureName = lure and (lure.name .. " (+" .. lure.bonus .. ")") or "Unknown Lure"
             GameTooltip:SetText("Apply Lure", 1, 1, 1)
             GameTooltip:AddLine("Selected: " .. lureName, 0.8, 0.8, 0.8)
             GameTooltip:AddLine("Click to apply lure to fishing pole", 0.6, 1, 0.6)
@@ -544,16 +444,12 @@ function HUDModule:GetRequiredWidth()
     if not hudFrame then return HUD_MIN_WIDTH end
     local content = 0
     for _, fs in ipairs({ hudFrame.sessionText, hudFrame.totalText, hudFrame.fphText,
-            hudFrame.skillText, hudFrame.buffText, hudFrame.buffTimerText, hudFrame.foodText,
+            hudFrame.skillText, hudFrame.buffText, hudFrame.foodText,
             hudFrame.goalsTitle }) do
         content = math.max(content, MeasureText(fs))
     end
     for _, fs in ipairs(hudFrame.goalTexts or {}) do
         content = math.max(content, MeasureText(fs) + 2)  -- goals are indented 2px
-    end
-    -- Lure bar starts at the left content edge
-    if hudFrame.lureBarBg and hudFrame.lureBarBg:IsShown() then
-        content = math.max(content, hudFrame.lureBarBg:GetWidth())
     end
     -- Buttons go by the settings, not IsShown: text-only mode hides them until hover
     local settings = CFC.db and CFC.db.profile.settings or {}
@@ -603,10 +499,11 @@ function HUDModule:Update()
     hudFrame.totalText:SetText("Total: |cff00ff00" .. totalCatches .. "|r fish")
 
     -- Fish per hour
-    -- A rate from the first few minutes is mostly noise (1 fish in 20s reads as 180/hr),
-    -- so hold it back until the session has run FPH_WARMUP_SECONDS
+    -- A rate from a fish or two is mostly noise (1 fish in 20s reads as 180/hr), so hold
+    -- it back until there are FPH_WARMUP_FISH fish or FPH_WARMUP_SECONDS have passed
     local sessionStart = CFC.db.profile.statistics.sessionStartTime or time()
-    if time() - sessionStart < FPH_WARMUP_SECONDS then
+    local sessionFish = CFC.db.profile.statistics.sessionCatches or 0
+    if sessionFish < FPH_WARMUP_FISH and time() - sessionStart < FPH_WARMUP_SECONDS then
         hudFrame.fphText:SetText("Fish/Hour: |cffaaaaaa--|r")
     else
         local fph = CFC:GetFishPerHour()
@@ -635,23 +532,12 @@ function HUDModule:Update()
         -- Check for active fishing lure buff and add to skill display
         local lureAmount = 0
         if currentBuff then
-            -- Extract buff amount from the lure name
-            local buffAmount = string.match(currentBuff.name, "%+(%d+)")
-            if not buffAmount then
-                -- Try to map known lure names to their bonuses
-                buffAmount = lureBonus[currentBuff.name]
-            end
+            -- Known lure: its bonus and icon. Otherwise read "+NN" from the name.
+            local knownLure = CFC.LURES_BY_NAME[currentBuff.name]
+            local buffAmount = knownLure and knownLure.bonus or string.match(currentBuff.name, "%+(%d+)")
 
             if buffAmount then
-                -- Get the actual lure icon from selected lure ID
-                local lureIcon = "Interface\\Icons\\INV_Misc_Orb_03"  -- Fallback icon
-                local selectedLureID = CFC.db and CFC.db.profile and CFC.db.profile.selectedLure
-                if selectedLureID then
-                    local lureTexture = GetItemIcon(selectedLureID)
-                    if lureTexture then
-                        lureIcon = lureTexture
-                    end
-                end
+                local lureIcon = knownLure and CFC:GetLureIcon(knownLure) or "Interface\\Icons\\INV_Misc_Orb_03"
 
                 skillText = skillText .. " |cffffff00+" .. buffAmount .. "|r |T" .. lureIcon .. ":14|t"
                 lureAmount = tonumber(buffAmount) or 0
@@ -684,37 +570,22 @@ function HUDModule:Update()
         hudFrame.releaseText:Hide()
         hudFrame.notificationKind = nil
     end
+    -- Lure name and time left on one line, like the Food line: time green,
+    -- yellow under 2 minutes, red in the last minute
     if currentBuff then
-        hudFrame.buffText:SetText("Lure: |cffffff00" .. currentBuff.name .. "|r")
-
-        -- Display buff timer with color coding
         local timeRemaining = currentBuff.expirationSeconds
-        local timeColor = "|cff00ff00"  -- Green by default
-
-        -- Color code based on time remaining
+        local timeColor = "|cff00ff00"
         if timeRemaining < 60 then
-            timeColor = "|cffff0000"  -- Red if less than 1 minute
+            timeColor = "|cffff0000"
         elseif timeRemaining < 120 then
-            timeColor = "|cffffff00"  -- Yellow if less than 2 minutes
+            timeColor = "|cffffff00"
         end
-
-        -- Over the cast bar art the bar color carries the warning; colored
-        -- time text would vanish into the green fill
-        if hudFrame.useCastBarArt and not CFC.db.profile.settings.textOnlyHUD then
-            timeColor = "|cffffffff"
-        end
-
-        local timeText = HUDModule:FormatTime(timeRemaining)
-        hudFrame.buffTimerText:SetText("Time Left: " .. timeColor .. timeText .. "|r")
-        HUDModule:SetLureBar(currentBuff)
+        hudFrame.buffText:SetText("Lure: |cffffff00" .. currentBuff.name .. "|r  "
+            .. timeColor .. HUDModule:FormatTime(timeRemaining) .. "|r")
     else
         hudFrame.buffText:SetText("Lure: |cffff0000None|r")
-        hudFrame.buffTimerText:SetText("")
-        HUDModule:SetLureBar(nil)
     end
 
-    -- Fishing food line sits under the Time Left line, or under the Lure line when there's no lure
-    local lureBottom = currentBuff and hudFrame.buffTimerText or hudFrame.buffText
     if foodBuff and hudFrame.notificationKind == "nofood" then
         hudFrame.releaseText:Hide()
         hudFrame.notificationKind = nil
@@ -727,7 +598,7 @@ function HUDModule:Update()
             foodColor = "|cffffff00"
         end
         hudFrame.foodText:ClearAllPoints()
-        hudFrame.foodText:SetPoint("TOPLEFT", lureBottom, "BOTTOMLEFT", currentBuff and -3 or 0, currentBuff and -5 or -3)
+        hudFrame.foodText:SetPoint("TOPLEFT", hudFrame.buffText, "BOTTOMLEFT", 0, -3)
         hudFrame.foodText:SetText("Food: |T" .. foodBuff.icon .. ":12|t |cff00ff00+" .. foodBuff.amount
             .. "|r  " .. foodColor .. HUDModule:FormatTime(foodBuff.expirationSeconds) .. "|r")
         hudFrame.foodText:Show()
@@ -735,11 +606,9 @@ function HUDModule:Update()
         hudFrame.foodText:Hide()
     end
 
-    -- Goals sit under the food line, the Time Left line, or the Lure line, whichever is lowest
+    -- Goals sit under the food line, or the Lure line when there's no food
     hudFrame.goalsTitle:ClearAllPoints()
-    -- Undo the Time Left line's 3px indent so goals line up with the rest
-    local goalsX = (not foodBuff and currentBuff) and -3 or 0
-    hudFrame.goalsTitle:SetPoint("TOPLEFT", foodBuff and hudFrame.foodText or lureBottom, "BOTTOMLEFT", goalsX, -4)
+    hudFrame.goalsTitle:SetPoint("TOPLEFT", foodBuff and hudFrame.foodText or hudFrame.buffText, "BOTTOMLEFT", 0, -4)
 
     -- Update goals display
     local goalCount = 0
@@ -796,14 +665,12 @@ function HUDModule:Update()
     -- (5px off the bottom) slots in under that same margin.
     local baseHeight = anyButtons and (100 + 22 + 5) or 100
 
-    -- The base height includes the Time Left line, which only shows with a lure
-    if currentBuff then
-        baseHeight = baseHeight + LURE_BAR_GAP
-    else
-        baseHeight = baseHeight - ((hudFrame.buffSingleLineHeight or 12) + 3)
-    end
+    -- The 100 above was measured with a Time Left line under the Lure line; the
+    -- time is on the Lure line now, so take that line back out
+    local lineHeight = (hudFrame.buffSingleLineHeight or 12) + 3
+    baseHeight = baseHeight - lineHeight
     if foodBuff then
-        baseHeight = baseHeight + (hudFrame.buffSingleLineHeight or 12) + (currentBuff and 5 or 3)
+        baseHeight = baseHeight + lineHeight
     end
 
     local goalHeight = 0
@@ -904,65 +771,6 @@ function HUDModule:GetFishingPoleBonus()
     return result
 end
 
--- Fill the lure countdown bar. The full duration is taken from the largest
--- remaining time seen for this lure, so a fresh application starts it full.
-function HUDModule:SetLureBar(buff)
-    if not hudFrame or not hudFrame.lureBarBg then
-        return
-    end
-
-    local show = buff ~= nil and not (CFC.db and CFC.db.profile.settings.textOnlyHUD)
-    hudFrame.lureBarBg:SetShown(show)
-    hudFrame.lureBarFill:SetShown(show)
-    hudFrame.lureBarBorder:SetShown(show)
-    hudFrame.lureBarSpark:SetShown(show)
-    if not buff then
-        hudFrame.lureDuration = nil
-        hudFrame.lureName = nil
-        return
-    end
-
-    local remaining = buff.expirationSeconds or 0
-    if buff.name ~= hudFrame.lureName or not hudFrame.lureDuration or remaining > hudFrame.lureDuration then
-        hudFrame.lureName = buff.name
-        hudFrame.lureDuration = math.max(remaining, 1)
-    end
-    if not show then
-        return
-    end
-
-    local pct = math.min(1, remaining / hudFrame.lureDuration)
-    local fillWidth = math.max(1, pct * LURE_BAR_WIDTH)
-    hudFrame.lureBarFill:SetWidth(fillWidth)
-
-    if not hudFrame.useCastBarArt then
-        hudFrame.lureBarSpark:Hide()
-        if remaining < 60 then
-            Theme.SetBarFill(hudFrame.lureBarFill, 0.8, 0.1, 0.1, 0.55)  -- Red in the last minute
-        else
-            Theme.SetBarFill(hudFrame.lureBarFill, Theme.Color(Theme.GOLD, 0.55))
-        end
-        return
-    end
-
-    -- Green, then the yellow cast fill under 2 minutes, then red in the last
-    -- minute (tinted green if the client has no red cast bar art)
-    local atlas = CAST_BAR.channel
-    local r, g, b = 1, 1, 1
-    if remaining < 60 then
-        if Theme.HasAtlas(CAST_BAR.interrupted) then
-            atlas = CAST_BAR.interrupted
-        else
-            r, g, b = 1, 0.25, 0.25
-        end
-    elseif remaining < 120 and Theme.HasAtlas(CAST_BAR.standard) then
-        atlas = CAST_BAR.standard
-    end
-    Theme.SetCastBarFill(hudFrame.lureBarFill, atlas, fillWidth / LURE_BAR_WIDTH)
-    hudFrame.lureBarFill:SetVertexColor(r, g, b, 1)
-    hudFrame.lureBarSpark:SetShown(pct > 0 and pct < 1)
-end
-
 -- Get current fishing buff (lure)
 -- Returns: { name = "Buff Name", expirationSeconds = 123 } or nil
 function HUDModule:GetCurrentFishingBuff()
@@ -973,8 +781,9 @@ function HUDModule:GetCurrentFishingBuff()
         local expirationSeconds = math.floor(mainHandExpiration / 1000)
 
         -- Use direct enchant ID lookup (no tooltip scan needed, avoids tooltip flashing)
-        if mainHandEnchantId and CFC.CONSTANTS.LURE_ENCHANT_IDS[mainHandEnchantId] then
-            return { name = CFC.CONSTANTS.LURE_ENCHANT_IDS[mainHandEnchantId], expirationSeconds = expirationSeconds }
+        local lureName = CFC:ResolveLureName(mainHandEnchantId)
+        if lureName then
+            return { name = lureName, expirationSeconds = expirationSeconds }
         end
 
         -- Unknown enchant ID — not a fishing lure (e.g. sharpening stone), skip it
